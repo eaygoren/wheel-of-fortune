@@ -1,0 +1,10 @@
+{
+  "name": "bundle",
+  "format": "json-hash",
+  "maxWidth": 2048,
+  "maxHeight": 2048,
+  "fixedSize": true,
+  "allowRotation": false,
+  "extrude": 1,
+  "padding": 1
+}

@@ -1,0 +1,958 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+button,
+[role="button"] {
+  outline: none !important;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:focus,
+button:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+canvas {
+  display: block;
+}
+
+#pixi-container {
+  width: 100%;
+  height: 100%;
+}
+
+/* ================================================================
+   GAME UI — HTML overlay on top of PixiJS canvas
+   ================================================================ */
+
+#app {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+/* --- Layout bar ------------------------------------------------- */
+#game-ui {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  opacity: 1;
+  transition: opacity 0.3s ease;
+}
+
+#game-ui.ui-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#game-ui.ui-hidden .ui-bar {
+  pointer-events: none;
+}
+
+/* Home button — pinned to top-left */
+.ui-home {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 30;
+  pointer-events: auto;
+}
+
+/* Home tooltip below the button */
+.ui-home [data-tooltip]::after {
+  bottom: auto;
+  top: calc(100% + 6px);
+}
+
+.ui-bar {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 40px;
+  padding: 20px 24px 5px;
+  overflow: visible;
+  pointer-events: auto;
+}
+
+.ui-bar::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  top: -20px;
+  background: linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.8) 0%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  pointer-events: none;
+}
+
+.ui-bar > * {
+  position: relative;
+  z-index: 1;
+}
+
+.ui-bar > .ui-bar__inner {
+  z-index: 21;
+}
+
+/* Sidebar — wraps autoplay, spin, speed */
+.ui-sidebar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 40px;
+  position: relative;
+  z-index: 1;
+}
+
+.ui-sidebar > .ui-bar__inner {
+  z-index: 22;
+}
+
+/* Panel slots — Balance & Bet */
+.ui-bar__panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  flex-grow: 0;
+}
+
+/* Inner slots — AutoPlay (left of spin) & Speed (right of spin) */
+.ui-bar__inner {
+  display: flex;
+  align-items: center;
+  width: 70px;
+  flex-shrink: 0;
+  flex-grow: 0;
+  justify-content: center;
+}
+
+/* --- Panels (Balance & Bet) ------------------------------------- */
+.ui-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 180px;
+  flex-shrink: 0;
+  flex-grow: 0;
+  gap: 4px;
+  user-select: none;
+}
+
+.ui-panel__label-holder {
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(255, 215, 0, 1);
+  border-radius: 20px;
+  padding: 3px 20px;
+  text-align: center;
+}
+
+.ui-panel__label {
+  font-family: "Quicksand", sans-serif;
+  font-size: 14px;
+  color: rgba(255, 215, 0, 0.85);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+}
+
+.ui-panel__value-holder {
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(255, 215, 0, 1);
+  border-radius: 20px;
+  padding: 4px 6px;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.ui-panel__value {
+  font-family: "Quicksand", sans-serif;
+  font-size: 22px;
+  font-weight: bold;
+  color: #ffffff;
+  letter-spacing: 1px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* Bet row with +/- buttons */
+.ui-panel__bet-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+
+.ui-btn-small {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 215, 0, 1);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    transform 0.1s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  padding: 0;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 1;
+}
+
+.ui-btn-small#bet-minus {
+  left: 5px;
+}
+
+.ui-btn-small#bet-plus {
+  right: 5px;
+}
+
+.ui-btn-small:focus {
+  outline: none;
+}
+
+@media (hover: hover) {
+  .ui-btn-small:hover {
+    background: rgba(255, 215, 0, 0.5);
+    transform: translateY(-50%) scale(1.1);
+  }
+}
+
+.ui-btn-small:active {
+  transform: translateY(-50%) scale(0.92);
+}
+
+.ui-btn-small:disabled {
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+/* --- Spin button ------------------------------------------------ */
+.ui-spin-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ui-info-display {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 350px;
+  height: 30px;
+  min-height: 30px;
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(255, 215, 0, 1);
+  border-radius: 20px;
+  padding: 4px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Quicksand", sans-serif;
+  font-size: 17px;
+  font-weight: bold;
+  color: #ffffff;
+  letter-spacing: 0.5px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  user-select: none;
+  pointer-events: none;
+}
+
+.ui-spin {
+  padding: 0;
+  margin: 0;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 215, 0, 1);
+  background: linear-gradient(180deg, #3a8c2e 40%, #1a4a12 100%);
+  cursor: pointer;
+  transition:
+    transform 0.12s ease,
+    border-color 0.15s,
+    opacity 0.2s;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.ui-spin__icon {
+  width: 80%;
+  height: 80%;
+  position: relative;
+  left: 3px;
+  pointer-events: none;
+  user-select: none;
+}
+
+.ui-spin:focus {
+  outline: none;
+}
+
+@media (hover: hover) {
+  .ui-spin:hover {
+    transform: scale(1.08);
+    border-color: gold;
+  }
+}
+
+.ui-spin:active {
+  transform: scale(0.93);
+  background: linear-gradient(180deg, #2e7024 0%, #0f2e08 100%);
+}
+
+.ui-spin--disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+/* --- Generic button (Auto, Speed) ------------------------------- */
+.ui-btn {
+  width: 90px;
+  flex-shrink: 0;
+  flex-grow: 0;
+  padding: 8px 0;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 215, 0, 1);
+  background: rgba(0, 0, 0, 0.5);
+  color: #ffffff;
+  font-family: "Quicksand", sans-serif;
+  font-size: 15px;
+  font-weight: bold;
+  letter-spacing: 2px;
+  cursor: pointer;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  transition:
+    background 0.15s,
+    transform 0.1s,
+    border-color 0.15s,
+    opacity 0.2s;
+  user-select: none;
+}
+
+.ui-btn:focus {
+  outline: none;
+}
+
+@media (hover: hover) {
+  .ui-btn:hover {
+    background: rgba(255, 215, 0, 0.5);
+    border-color: gold;
+    transform: scale(1.05);
+  }
+}
+
+.ui-btn:active {
+  transform: scale(0.95);
+}
+
+.ui-btn--active {
+  background: rgba(255, 98, 0, 0.4);
+  border-color: gold;
+  color: gold;
+}
+
+.ui-btn--popup-open {
+  background: rgba(255, 215, 0, 0.5);
+  border-color: gold;
+  transform: scale(1.05);
+}
+
+.ui-btn--disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+/* Icon variant for Auto/Speed buttons */
+.ui-btn--icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  width: 75px;
+  height: 75px;
+  border-radius: 50%;
+}
+
+.ui-btn--icon-sm {
+  width: 50px;
+  height: 50px;
+  padding: 4px;
+}
+
+@media (hover: hover) {
+  .ui-btn--icon-sm:hover {
+    transform: none;
+  }
+}
+
+.ui-btn--icon-sm.ui-btn--popup-open {
+  transform: none;
+}
+
+.ui-btn__icon {
+  width: 80%;
+  height: 80%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  position: relative;
+  filter: brightness(0) saturate(100%) invert(72%) sepia(19%) saturate(1380%) hue-rotate(170deg) brightness(101%) contrast(101%);
+}
+
+#autoplay-button .ui-btn__icon,
+#autoplay-stop .ui-btn__icon {
+  top: 0px;
+  left: 3px;
+}
+
+#speed-button .ui-btn__icon {
+  top: -5px;
+  left: 0px;
+}
+
+.ui-btn--confirm {
+  width: 100%;
+  margin-top: 8px;
+  background: linear-gradient(180deg, #3a8c2e 0%, #1a4a12 100%);
+  border-color: rgba(255, 215, 0, 0.6);
+}
+
+.ui-btn--confirm:focus {
+  outline: none;
+}
+
+@media (hover: hover) {
+  .ui-btn--confirm:hover {
+    background: linear-gradient(180deg, #4aa03a 0%, #235a18 100%);
+  }
+}
+
+/* --- AutoPlay wrapper & popup ----------------------------------- */
+.ui-autoplay-wrapper,
+.ui-settings-wrapper,
+.ui-sound-wrapper {
+  position: relative;
+}
+
+.ui-popup {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 200px;
+  padding: 16px;
+  background: rgba(10, 10, 30, 0.92);
+  border: 1px solid rgba(255, 215, 0, 1);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  user-select: none;
+  z-index: 10;
+}
+
+.ui-popup__title {
+  font-family: "Quicksand", sans-serif;
+  font-size: 14px;
+  color: rgba(255, 215, 0, 0.85);
+  letter-spacing: 3px;
+}
+
+.ui-popup__slider {
+  width: 100%;
+  accent-color: gold;
+  cursor: pointer;
+}
+
+.ui-popup__count {
+  font-family: "Quicksand", sans-serif;
+  font-size: 22px;
+  font-weight: bold;
+  color: #ffffff;
+}
+
+/* --- Toggle switch ---------------------------------------------- */
+.ui-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 10px;
+}
+
+.ui-toggle-label {
+  font-family: "Quicksand", sans-serif;
+  font-size: 13px;
+  color: #ffffff;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
+.ui-toggle {
+  position: relative;
+  display: inline-block;
+  width: 40px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.ui-toggle input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.ui-toggle__track {
+  position: absolute;
+  cursor: pointer;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 215, 0, 1);
+  border-radius: 22px;
+  transition:
+    background 0.2s,
+    border-color 0.2s;
+}
+
+.ui-toggle__track::before {
+  content: "";
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  left: 2px;
+  bottom: 2px;
+  background: #ffffff;
+  border-radius: 50%;
+  transition: transform 0.2s;
+}
+
+.ui-toggle input:checked + .ui-toggle__track {
+  background: rgba(255, 215, 0, 0.3);
+  border-color: gold;
+}
+
+.ui-toggle input:checked + .ui-toggle__track::before {
+  transform: translateX(18px);
+  background: gold;
+}
+
+/* --- Sound panel ------------------------------------------------ */
+.ui-sound-panel {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 160px;
+  padding: 12px;
+  background: rgba(10, 10, 30, 0.92);
+  border: 1px solid rgba(255, 215, 0, 1);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  user-select: none;
+  z-index: 10;
+}
+
+.ui-sound-panel__display {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.ui-sound-panel__vol {
+  font-family: "Quicksand", sans-serif;
+  font-size: 16px;
+  font-weight: bold;
+  color: #ffffff;
+  min-width: 32px;
+  text-align: right;
+}
+
+/* --- Game title ------------------------------------------------- */
+.ui-game-title {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  font-family: "Quicksand", sans-serif;
+  font-size: 15px;
+  color: rgba(255, 215, 0, 0.6);
+  letter-spacing: 2px;
+  white-space: nowrap;
+  user-select: none;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.ui-copyright {
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: rgba(255, 255, 255, 0.4);
+}
+
+/* --- Utility ---------------------------------------------------- */
+.hidden {
+  display: none !important;
+}
+
+/* --- Speed toast ------------------------------------------------ */
+.ui-toast {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 16px;
+  border-radius: 20px;
+  background: rgba(0, 0, 0, 0.75);
+  border: 2px solid rgba(255, 215, 0, 0.7);
+  font-family: "Quicksand", sans-serif;
+  font-size: 14px;
+  font-weight: bold;
+  color: #ffffff;
+  letter-spacing: 2px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.ui-toast--show {
+  animation: toast-fade 1.2s ease forwards;
+}
+
+@keyframes toast-fade {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(4px);
+  }
+  15% {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+  70% {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-8px);
+  }
+}
+
+/* --- Hover tooltip (small) -------------------------------------- */
+[data-tooltip] {
+  position: relative;
+  overflow: visible !important;
+}
+
+[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.85);
+  border: 1px solid rgba(255, 215, 0, 1);
+  font-family: "Quicksand", sans-serif;
+  font-size: 11px;
+  font-weight: bold;
+  color: #ffffff;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  z-index: 20;
+}
+
+[data-tooltip]:hover::after {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  [data-tooltip]::after {
+    display: none !important;
+  }
+
+  .ui-btn-small:active,
+  .ui-btn:active,
+  .ui-spin:active,
+  .ui-btn--confirm:active {
+    transition: none;
+  }
+}
+
+[data-tooltip]:disabled::after,
+[data-tooltip].ui-spin--disabled::after,
+[data-tooltip].ui-btn--disabled::after {
+  display: none;
+}
+
+/* ================================================================
+   RESPONSIVE — Mobile Landscape
+   ================================================================ */
+@media (max-height: 500px) and (orientation: landscape) {
+  .ui-bar {
+    justify-content: space-between;
+    gap: 0;
+    padding: 0px clamp(4px, 1vw, 10px) 4px;
+  }
+
+  .ui-bar__inner {
+    width: auto;
+    flex-shrink: 0;
+  }
+
+  .ui-sidebar {
+    position: fixed;
+    right: clamp(12px, 3vw, 30px);
+    top: 50%;
+    transform: translateY(-45%);
+    flex-direction: column;
+    gap: clamp(10px, 2.5vh, 20px);
+    z-index: 20;
+    scale: 1.2;
+    pointer-events: auto;
+  }
+
+  .ui-sidebar .ui-bar__inner {
+    width: auto;
+  }
+
+  .ui-sidebar .ui-spin-wrapper {
+    position: relative;
+  }
+
+  /* Scale down info display for mobile landscape */
+  .ui-info-display {
+    position: relative;
+    bottom: auto;
+    left: auto;
+    transform: none;
+    width: clamp(120px, 40vw, 350px);
+    font-size: clamp(11px, 1.5vw, 14px);
+    flex-shrink: 1;
+  }
+
+  /* Scale down buttons for mobile */
+  .ui-sidebar .ui-spin {
+    width: 70px;
+    height: 70px;
+  }
+
+  .ui-sidebar .ui-btn--icon {
+    width: 50px;
+    height: 50px;
+    padding: 4px;
+  }
+
+  .ui-panel {
+    width: clamp(90px, 16vw, 150px);
+    flex-shrink: 1;
+  }
+
+  .ui-panel__label {
+    font-size: clamp(9px, 1.2vw, 11px);
+    letter-spacing: 2px;
+  }
+
+  .ui-panel__value {
+    font-size: clamp(14px, 2vw, 18px);
+  }
+
+  .ui-btn-small {
+    width: clamp(18px, 2.5vw, 22px);
+    height: clamp(18px, 2.5vw, 22px);
+    font-size: clamp(11px, 1.5vw, 14px);
+  }
+
+  /* Toast repositions for vertical layout */
+  .ui-sidebar .ui-toast {
+    bottom: auto;
+    left: auto;
+    right: calc(100% + 8px);
+    top: 50%;
+    transform: translateY(-50%);
+  }
+
+  .ui-sidebar .ui-toast--show {
+    animation: toast-fade-left 1.2s ease forwards;
+  }
+
+  /* Popup repositions for sidebar */
+  .ui-sidebar .ui-popup {
+    bottom: auto;
+    top: 50%;
+    left: auto;
+    right: calc(100% + 12px);
+    transform: translateY(-30%);
+  }
+
+  .ui-settings-wrapper .ui-popup {
+    left: 100px;
+  }
+
+  .ui-sound-wrapper .ui-sound-panel {
+    left: -30px;
+  }
+
+  /* Hide game title on mobile landscape */
+  .ui-game-title {
+    display: none;
+  }
+
+  /* Tooltip repositions for sidebar */
+  .ui-sidebar [data-tooltip]::after {
+    bottom: auto;
+    left: auto;
+    right: calc(100% + 6px);
+    top: 50%;
+    transform: translateY(-50%);
+  }
+}
+
+@keyframes toast-fade-left {
+  0% {
+    opacity: 0;
+    transform: translateY(-50%) translateX(4px);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(-50%) translateX(0);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-50%) translateX(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-50%) translateX(-8px);
+  }
+}
+
+/* ================================================================
+   RESPONSIVE — Mobile Portrait
+   ================================================================ */
+@media (orientation: portrait) {
+  .ui-bar {
+    flex-wrap: wrap;
+    gap: 2px;
+    padding: 12px 8px 6px;
+  }
+
+  .ui-bar__inner {
+    width: auto;
+  }
+
+  .ui-sidebar {
+    order: -1;
+    width: 100%;
+    justify-content: center;
+    gap: 20px;
+    margin-bottom: 20px;
+    scale: 1.5;
+  }
+
+  .ui-settings-wrapper .ui-popup {
+    left: 200%;
+  }
+
+  .ui-sound-wrapper .ui-sound-panel {
+    left: -60%;
+  }
+
+  .ui-autoplay-wrapper .ui-popup {
+    left: 205%;
+    bottom: 200%;
+  }
+
+  .ui-sidebar .ui-spin {
+    width: clamp(50px, 15vw, 80px);
+    height: clamp(50px, 15vw, 80px);
+  }
+
+  .ui-sidebar .ui-btn--icon {
+    width: clamp(40px, 12vw, 55px);
+    height: clamp(40px, 12vw, 55px);
+    padding: 4px;
+  }
+
+  .ui-info-display {
+    width: clamp(150px, 70vw, 300px);
+    font-size: clamp(12px, 3vw, 15px);
+    bottom: 110%;
+  }
+
+  .ui-panel {
+    width: clamp(90px, 32vw, 140px);
+    flex-shrink: 1;
+  }
+
+  .ui-panel__label {
+    font-size: clamp(9px, 2.5vw, 11px);
+    letter-spacing: 2px;
+  }
+
+  .ui-panel__value {
+    font-size: clamp(14px, 3.5vw, 18px);
+  }
+
+  .ui-btn-small {
+    width: clamp(18px, 4vw, 22px);
+    height: clamp(18px, 4vw, 22px);
+    font-size: clamp(11px, 3vw, 14px);
+  }
+
+  .ui-game-title {
+    display: none;
+  }
+}
